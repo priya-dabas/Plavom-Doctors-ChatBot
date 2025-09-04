@@ -1,0 +1,638 @@
+{% extends "base.html" %}
+
+{% block title %}Doctor Dashboard - {{ doctor.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2><i class="fas fa-user-md me-2"></i>{{ doctor.name }}</h2>
+                    <p class="text-muted mb-0">
+                        <i class="fas fa-mobile-alt me-1"></i>{{ doctor.mobile_number }}
+                        {% if doctor.is_mobile_verified %}
+                        <span class="badge bg-success ms-1">Verified</span>
+                        {% endif %}
+                        {% if doctor.clinic_name %}
+                        | <i class="fas fa-hospital me-1"></i>{{ doctor.clinic_name }}
+                        {% endif %}
+                    </p>
+                    {% if doctor.whatsapp_number %}
+                    <p class="text-muted mb-0">
+                        <i class="fab fa-whatsapp me-1"></i>WhatsApp Business: {{ doctor.whatsapp_number }}
+                    </p>
+                    {% endif %}
+                </div>
+                <div>
+                    <a href="{{ url_for('patient_chat', doctor_id=doctor.id) }}" class="btn btn-outline-success">
+                        <i class="fas fa-comments me-2"></i>Test Patient Chat
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-2">
+            <div class="card bg-danger">
+                <div class="card-body text-center text-white">
+                    <h3>{{ (escalated_messages|length + escalated_queries|length) }}</h3>
+                    <p class="mb-0">Awaiting Review</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card bg-success">
+                <div class="card-body text-center text-white">
+                    <h3>{{ (ai_replied_messages|length + ai_resolved_queries|length) }}</h3>
+                    <p class="mb-0">AI Handled</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card bg-info">
+                <div class="card-body text-center text-white">
+                    <h3>{{ (new_messages|length) }}</h3>
+                    <p class="mb-0">New Messages</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card bg-secondary">
+                <div class="card-body text-center text-white">
+                    <h3>{{ (doctor_replied_messages|length + closed_queries|length) }}</h3>
+                    <p class="mb-0">Completed</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card bg-warning">
+                <div class="card-body text-center text-white">
+                    <h3>{{ whatsapp_messages|length }}</h3>
+                    <p class="mb-0">WhatsApp</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card bg-primary">
+                <div class="card-body text-center text-white">
+                    <h3>{{ (whatsapp_messages|length + escalated_queries|length + ai_resolved_queries|length + closed_queries|length) }}</h3>
+                    <p class="mb-0">Total</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- WhatsApp Test Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-success">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fab fa-whatsapp me-2"></i>Test WhatsApp Messaging</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <textarea class="form-control" id="testMessageText" rows="3" 
+                                      placeholder="Enter a test patient message..."></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <input type="text" class="form-control mb-2" id="testPatientName" placeholder="Patient Name (optional)">
+                            <div class="d-flex gap-2 mb-2">
+                                <button class="btn btn-success btn-sm" onclick="simulateWhatsAppMessage('{{ doctor.id }}')">
+                                    <i class="fab fa-whatsapp me-2"></i>Simulate Message
+                                </button>
+                                <button class="btn btn-outline-info btn-sm" onclick="testRoutineMessage('{{ doctor.id }}')">
+                                    Test Routine Query
+                                </button>
+                                <button class="btn btn-outline-warning btn-sm" onclick="testComplexMessage('{{ doctor.id }}')">
+                                    Test Complex Query
+                                </button>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="alert alert-info p-2 small">
+                                        <strong>Real WhatsApp Business Integration:</strong><br>
+                                        To connect real WhatsApp Business, you need:
+                                        <ul class="mb-0 small">
+                                            <li>WhatsApp Business API access</li>
+                                            <li>Facebook Business Manager account</li>
+                                            <li>Webhook URL: <code>/api/whatsapp/incoming</code></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="alert alert-{% if ai_info.available_providers[ai_info.current_provider] %}success{% else %}warning{% endif %} p-2 small">
+                                        <strong>AI Provider:</strong> 
+                                        <span class="badge bg-{% if ai_info.current_provider == 'gemini' %}success{% else %}primary{% endif %} me-1">
+                                            {% if ai_info.current_provider == 'gemini' %}Google Gemini{% else %}OpenAI GPT-4o{% endif %}
+                                        </span>
+                                        <br>
+                                        <small>
+                                            {% if ai_info.available_providers[ai_info.current_provider] %}
+                                            <i class="fas fa-check text-success"></i> Ready for smart query processing
+                                            {% else %}
+                                            <i class="fas fa-exclamation-triangle text-warning"></i> API key needed
+                                            {% endif %}
+                                        </small>
+                                        <div class="mt-2">
+                                            {% if ai_info.available_providers.openai %}
+                                            <button class="btn btn-outline-primary btn-sm me-1" onclick="switchAIProvider('openai')" 
+                                                    {% if ai_info.current_provider == 'openai' %}disabled{% endif %}>
+                                                <i class="fas fa-brain"></i> OpenAI
+                                            </button>
+                                            {% endif %}
+                                            {% if ai_info.available_providers.gemini %}
+                                            <button class="btn btn-outline-success btn-sm" onclick="switchAIProvider('gemini')"
+                                                    {% if ai_info.current_provider == 'gemini' %}disabled{% endif %}>
+                                                <i class="fab fa-google"></i> Gemini
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs for different message types -->
+    <div class="row">
+        <div class="col-12">
+            <ul class="nav nav-tabs" id="queryTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="whatsapp-tab" data-bs-toggle="tab" 
+                            data-bs-target="#whatsapp" type="button" role="tab">
+                        <i class="fab fa-whatsapp me-2"></i>
+                        WhatsApp Messages ({{ whatsapp_messages|length }})
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="escalated-tab" data-bs-toggle="tab" 
+                            data-bs-target="#escalated" type="button" role="tab">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Awaiting Review ({{ (escalated_messages|length + escalated_queries|length) }})
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="ai-resolved-tab" data-bs-toggle="tab" 
+                            data-bs-target="#ai-resolved" type="button" role="tab">
+                        <i class="fas fa-robot me-2"></i>
+                        AI Handled ({{ (ai_replied_messages|length + ai_resolved_queries|length) }})
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="completed-tab" data-bs-toggle="tab" 
+                            data-bs-target="#completed" type="button" role="tab">
+                        <i class="fas fa-check-circle me-2"></i>
+                        Completed ({{ (doctor_replied_messages|length + closed_queries|length) }})
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="queryTabsContent">
+                <!-- WhatsApp Messages -->
+                <div class="tab-pane fade show active" id="whatsapp" role="tabpanel">
+                    <div class="py-4">
+                        {% if whatsapp_messages %}
+                            {% for message in whatsapp_messages %}
+                            <div class="card mb-3 {% if message.status == 'escalated' %}border-danger{% elif message.status == 'ai_replied' %}border-success{% elif message.status == 'doctor_replied' %}border-primary{% else %}border-info{% endif %}">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong><i class="fab fa-whatsapp me-2"></i>{{ message.patient_name or message.patient_phone }}</strong>
+                                        {% if message.status == 'new' %}
+                                        <span class="badge bg-info ms-2">New</span>
+                                        {% elif message.status == 'escalated' %}
+                                        <span class="badge bg-danger ms-2">Needs Review</span>
+                                        {% elif message.status == 'ai_replied' %}
+                                        <span class="badge bg-success ms-2">AI Responded</span>
+                                        {% elif message.status == 'doctor_replied' %}
+                                        <span class="badge bg-primary ms-2">Doctor Replied</span>
+                                        {% endif %}
+                                        <small class="text-muted ms-2">{{ message.patient_phone }}</small>
+                                    </div>
+                                    <small class="text-muted">{{ message.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <h6><i class="fas fa-user me-2"></i>Patient Message:</h6>
+                                            <p class="border p-3 bg-light text-dark rounded">{{ message.message_text }}</p>
+                                        </div>
+                                        
+                                        {% if message.ai_response %}
+                                        <div class="col-md-4">
+                                            <h6><i class="fas fa-robot me-2"></i>AI Response:</h6>
+                                            <p class="border p-3 bg-success bg-opacity-10 rounded">{{ message.ai_response }}</p>
+                                        </div>
+                                        {% endif %}
+                                        
+                                        {% if message.status == 'escalated' or message.status == 'ai_replied' %}
+                                        <div class="col-md-4">
+                                            <h6><i class="fas fa-reply me-2"></i>Your Reply:</h6>
+                                            <textarea class="form-control mb-3" rows="3" 
+                                                      id="whatsapp-draft-{{ message.id }}">{{ message.doctor_response or message.ai_response }}</textarea>
+                                            
+                                            <div class="d-flex gap-2">
+                                                <button class="btn btn-success btn-sm" 
+                                                        onclick="sendWhatsAppReply('{{ message.id }}', '{{ doctor.id }}')">
+                                                    <i class="fab fa-whatsapp me-1"></i>Send Reply
+                                                </button>
+                                                <button class="btn btn-outline-secondary btn-sm" 
+                                                        onclick="editWhatsAppDraft('{{ message.id }}')">
+                                                    <i class="fas fa-edit me-1"></i>Edit
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {% elif message.doctor_response %}
+                                        <div class="col-md-4">
+                                            <h6><i class="fas fa-user-md me-2"></i>Your Reply:</h6>
+                                            <p class="border p-3 bg-primary bg-opacity-10 rounded">{{ message.doctor_response }}</p>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center py-5">
+                                <i class="fab fa-whatsapp fa-3x text-muted mb-3"></i>
+                                <h4>No WhatsApp messages yet</h4>
+                                <p class="text-muted">Patient messages will appear here once they start messaging your WhatsApp Business number.</p>
+                                <button class="btn btn-success" onclick="simulateWhatsAppMessage('{{ doctor.id }}', 'When should I take my blood pressure medication?')">
+                                    <i class="fas fa-play me-2"></i>Simulate Test Message
+                                </button>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Escalated Items (Both Queries and WhatsApp) -->
+                <div class="tab-pane fade" id="escalated" role="tabpanel">
+                    <div class="py-4">
+                        <!-- Show escalated WhatsApp messages first -->
+                        {% for message in escalated_messages %}
+                        <div class="card mb-3 border-danger">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong><i class="fab fa-whatsapp me-2"></i>{{ message.patient_name or message.patient_phone }}</strong>
+                                    <span class="badge bg-danger ms-2">WhatsApp - Needs Review</span>
+                                </div>
+                                <small class="text-muted">{{ message.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <h6><i class="fas fa-user me-2"></i>Patient Message:</h6>
+                                        <p class="border p-3 bg-light text-dark rounded">{{ message.message_text }}</p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <h6><i class="fas fa-robot me-2"></i>AI Draft Response:</h6>
+                                        <textarea class="form-control mb-3" rows="4" 
+                                                  id="whatsapp-draft-{{ message.id }}">{{ message.ai_response }}</textarea>
+                                        
+                                        <div class="d-flex gap-2">
+                                            <button class="btn btn-success" 
+                                                    onclick="sendWhatsAppReply('{{ message.id }}', '{{ doctor.id }}')">
+                                                <i class="fab fa-whatsapp me-2"></i>Send Reply
+                                            </button>
+                                            <button class="btn btn-outline-secondary" 
+                                                    onclick="editWhatsAppDraft('{{ message.id }}')">
+                                                <i class="fas fa-edit me-2"></i>Edit Draft
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        
+                        <!-- Then show escalated web queries -->
+                        {% if escalated_queries %}
+                            {% for query in escalated_queries %}
+                            <div class="card mb-3">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>{{ query.patient.name }}</strong>
+                                        <span class="badge bg-warning ms-2">Escalated</span>
+                                    </div>
+                                    <small class="text-muted">{{ query.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <h6><i class="fas fa-user me-2"></i>Patient Query:</h6>
+                                            <p class="border p-3 bg-light text-dark rounded">{{ query.text }}</p>
+                                            
+                                            {% if query.prescriptions %}
+                                            <div class="mb-3">
+                                                <h6><i class="fas fa-file-prescription me-2"></i>Attachments:</h6>
+                                                {% for prescription in query.prescriptions %}
+                                                <span class="badge bg-info">{{ prescription.filename }}</span>
+                                                {% endfor %}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-md-6">
+                                            <h6><i class="fas fa-robot me-2"></i>AI Draft Response:</h6>
+                                            <textarea class="form-control mb-3" rows="4" 
+                                                      id="draft-{{ query.id }}">{{ query.doctor_response or query.ai_response }}</textarea>
+                                            
+                                            <div class="d-flex gap-2">
+                                                <button class="btn btn-success" 
+                                                        onclick="sendDoctorReply('{{ query.id }}', '{{ doctor.id }}')">
+                                                    <i class="fas fa-paper-plane me-2"></i>Send Reply
+                                                </button>
+                                                <button class="btn btn-outline-secondary" 
+                                                        onclick="editDraft('{{ query.id }}')">
+                                                    <i class="fas fa-edit me-2"></i>Edit Draft
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                        
+                        {% if not escalated_messages and not escalated_queries %}
+                            <div class="text-center py-5">
+                                <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                                <h4>No items awaiting review</h4>
+                                <p class="text-muted">All patient queries and WhatsApp messages are being handled by AI or have been resolved.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- AI Resolved Queries -->
+                <div class="tab-pane fade" id="ai-resolved" role="tabpanel">
+                    <div class="py-4">
+                        {% if ai_resolved_queries %}
+                            {% for query in ai_resolved_queries %}
+                            <div class="card mb-3">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>{{ query.patient.name }}</strong>
+                                        <span class="badge bg-success ms-2">AI Resolved</span>
+                                        {% if query.feedback %}
+                                            <span class="badge bg-{{ 'success' if query.feedback == 'yes' else 'danger' }} ms-1">
+                                                Feedback: {{ query.feedback|title }}
+                                            </span>
+                                        {% endif %}
+                                    </div>
+                                    <small class="text-muted">{{ query.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <h6><i class="fas fa-user me-2"></i>Patient Query:</h6>
+                                            <p class="border p-3 bg-light text-dark rounded">{{ query.text }}</p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <h6><i class="fas fa-robot me-2"></i>AI Response:</h6>
+                                            <p class="border p-3 bg-success bg-opacity-10 rounded">{{ query.ai_response }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center py-5">
+                                <i class="fas fa-robot fa-3x text-muted mb-3"></i>
+                                <h4>No AI resolved queries yet</h4>
+                                <p class="text-muted">AI-handled queries will appear here.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Completed Queries -->
+                <div class="tab-pane fade" id="completed" role="tabpanel">
+                    <div class="py-4">
+                        {% if closed_queries %}
+                            {% for query in closed_queries %}
+                            <div class="card mb-3">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>{{ query.patient.name }}</strong>
+                                        <span class="badge bg-secondary ms-2">Completed</span>
+                                    </div>
+                                    <small class="text-muted">{{ query.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <h6><i class="fas fa-user me-2"></i>Patient Query:</h6>
+                                            <p class="border p-3 bg-light text-dark rounded">{{ query.text }}</p>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <h6><i class="fas fa-user-md me-2"></i>Your Response:</h6>
+                                            <p class="border p-3 bg-primary bg-opacity-10 rounded">{{ query.doctor_response }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center py-5">
+                                <i class="fas fa-check-circle fa-3x text-muted mb-3"></i>
+                                <h4>No completed queries yet</h4>
+                                <p class="text-muted">Queries you've responded to will appear here.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function sendDoctorReply(queryId, doctorId) {
+    const draftTextarea = document.getElementById(`draft-${queryId}`);
+    const replyText = draftTextarea.value.trim();
+    
+    if (!replyText) {
+        alert('Please enter a reply text');
+        return;
+    }
+    
+    fetch('/api/doctor/reply', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            query_id: queryId,
+            doctor_id: doctorId,
+            reply_text: replyText
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Reply sent successfully!');
+            location.reload();
+        } else {
+            alert('Error sending reply: ' + data.error);
+        }
+    })
+    .catch(error => {
+        alert('Network error: ' + error);
+    });
+}
+
+function editDraft(queryId) {
+    const draftTextarea = document.getElementById(`draft-${queryId}`);
+    draftTextarea.focus();
+    draftTextarea.select();
+}
+
+// WhatsApp messaging functions
+function simulateWhatsAppMessage(doctorId, predefinedMessage = null) {
+    const messageText = predefinedMessage || document.getElementById('testMessageText').value.trim();
+    const patientName = document.getElementById('testPatientName') ? document.getElementById('testPatientName').value.trim() : '';
+    
+    if (!messageText) {
+        alert('Please enter a message text');
+        return;
+    }
+    
+    fetch('/api/whatsapp/simulate-message', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            doctor_id: doctorId,
+            message_text: messageText,
+            patient_name: patientName || null
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const statusMsg = data.status === 'ai_replied' ? 'AI handled automatically' : 'Escalated for doctor review';
+            alert(`WhatsApp message simulated! ${statusMsg}`);
+            if (document.getElementById('testMessageText')) {
+                document.getElementById('testMessageText').value = '';
+            }
+            if (document.getElementById('testPatientName')) {
+                document.getElementById('testPatientName').value = '';
+            }
+            location.reload();
+        } else {
+            alert('Error simulating message: ' + data.error);
+        }
+    })
+    .catch(error => {
+        alert('Network error: ' + error);
+    });
+}
+
+function testRoutineMessage(doctorId) {
+    const routineMessages = [
+        "When should I take my blood pressure medication?",
+        "How many tablets of aspirin should I take daily?",
+        "Can I take the medicine with food?",
+        "What time of day is best to take my diabetes medication?",
+        "How long should I continue the antibiotic course?"
+    ];
+    const randomMessage = routineMessages[Math.floor(Math.random() * routineMessages.length)];
+    simulateWhatsAppMessage(doctorId, randomMessage);
+}
+
+function testComplexMessage(doctorId) {
+    const complexMessages = [
+        "I'm having severe chest pain and difficulty breathing",
+        "I think I'm having an allergic reaction to the new medication",
+        "My blood sugar levels are dangerously high despite medication",
+        "I have severe side effects and want to stop all medications",
+        "I need a new prescription for a different condition"
+    ];
+    const randomMessage = complexMessages[Math.floor(Math.random() * complexMessages.length)];
+    simulateWhatsAppMessage(doctorId, randomMessage);
+}
+
+function switchAIProvider(provider) {
+    fetch('/api/ai/switch-provider', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            provider: provider
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(`AI provider switched to ${provider.charAt(0).toUpperCase() + provider.slice(1)}!`);
+            location.reload();
+        } else {
+            alert('Error switching provider: ' + data.error);
+        }
+    })
+    .catch(error => {
+        alert('Network error: ' + error);
+    });
+}
+
+function sendWhatsAppReply(messageId, doctorId) {
+    const draftTextarea = document.getElementById(`whatsapp-draft-${messageId}`);
+    const replyText = draftTextarea.value.trim();
+    
+    if (!replyText) {
+        alert('Please enter a reply text');
+        return;
+    }
+    
+    fetch(`/api/whatsapp/reply/${messageId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            doctor_id: doctorId,
+            reply_text: replyText
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('WhatsApp reply sent successfully!');
+            location.reload();
+        } else {
+            alert('Error sending reply: ' + data.error);
+        }
+    })
+    .catch(error => {
+        alert('Network error: ' + error);
+    });
+}
+
+function editWhatsAppDraft(messageId) {
+    const draftTextarea = document.getElementById(`whatsapp-draft-${messageId}`);
+    draftTextarea.focus();
+    draftTextarea.select();
+}
+
+// Auto-refresh WhatsApp tab every 30 seconds
+setInterval(() => {
+    // Only refresh if we're on the WhatsApp tab
+    const whatsappTab = document.getElementById('whatsapp-tab');
+    if (whatsappTab && whatsappTab.classList.contains('active')) {
+        location.reload();
+    }
+}, 30000);
+</script>
+{% endblock %}

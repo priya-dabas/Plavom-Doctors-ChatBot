@@ -1,0 +1,417 @@
+{% extends "base.html" %}
+
+{% block title %}Chat with {{ doctor.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Chat Header -->
+        <div class="col-12">
+            <div class="card mb-3">
+                <div class="card-header bg-success text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-0">
+                                <i class="fab fa-whatsapp me-2"></i>
+                                Dr. {{ doctor.name }}
+                            </h5>
+                            <small>{{ doctor.whatsapp_number }}</small>
+                        </div>
+                        <div class="text-end">
+                            <small>Patient: {{ patient.name }}</small><br>
+                            <small>{{ patient.phone_number }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Messages -->
+        <div class="col-md-8">
+            <div class="card" style="height: 600px;">
+                <div class="card-header">
+                    <h6><i class="fas fa-comments me-2"></i>Chat History</h6>
+                </div>
+                <div class="card-body" id="chatMessages" style="height: 450px; overflow-y: auto;">
+                    {% for query in queries %}
+                        <!-- Patient Message -->
+                        <div class="d-flex justify-content-end mb-3">
+                            <div class="bg-primary text-white rounded p-3" style="max-width: 70%;">
+                                <p class="mb-1">{{ query.text }}</p>
+                                <small class="opacity-75">{{ query.created_at.strftime('%H:%M') }}</small>
+                                {% if query.prescriptions %}
+                                    <div class="mt-2">
+                                        {% for prescription in query.prescriptions %}
+                                            <span class="badge bg-light text-dark">
+                                                <i class="fas fa-paperclip me-1"></i>{{ prescription.filename }}
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- AI/Doctor Response -->
+                        {% if query.ai_response or query.doctor_response %}
+                        <div class="d-flex justify-content-start mb-3">
+                            <div class="bg-light text-dark rounded p-3" style="max-width: 70%;">
+                                <div class="d-flex align-items-center mb-2">
+                                    {% if query.status == 'ai_resolved' %}
+                                        <i class="fas fa-robot text-success me-2"></i>
+                                        <small class="text-muted">AI Assistant</small>
+                                    {% elif query.status == 'doctor_review' %}
+                                        <i class="fas fa-clock text-warning me-2"></i>
+                                        <small class="text-muted">Pending Doctor Review</small>
+                                    {% else %}
+                                        <i class="fas fa-user-md text-primary me-2"></i>
+                                        <small class="text-muted">Dr. {{ doctor.name }}</small>
+                                    {% endif %}
+                                </div>
+                                
+                                <p class="mb-1">
+                                    {% if query.doctor_response and query.status == 'closed' %}
+                                        {{ query.doctor_response }}
+                                    {% else %}
+                                        {{ query.ai_response }}
+                                        {% if query.status == 'doctor_review' %}
+                                            <br><em class="text-warning">[This query has been forwarded to the doctor for review]</em>
+                                        {% endif %}
+                                    {% endif %}
+                                </p>
+                                
+                                <small class="opacity-75">{{ query.updated_at.strftime('%H:%M') }}</small>
+                                
+                                <!-- Feedback Buttons for AI Responses -->
+                                {% if query.status == 'ai_resolved' and not query.feedback %}
+                                <div class="mt-2">
+                                    <small class="text-muted d-block mb-1">Was this helpful?</small>
+                                    <button class="btn btn-sm btn-success me-2" 
+                                            onclick="submitFeedback('{{ query.id }}', 'yes')">
+                                        <i class="fas fa-thumbs-up"></i> Yes
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" 
+                                            onclick="submitFeedback('{{ query.id }}', 'no')">
+                                        <i class="fas fa-thumbs-down"></i> No
+                                    </button>
+                                </div>
+                                {% elif query.feedback %}
+                                <div class="mt-2">
+                                    <span class="badge bg-{{ 'success' if query.feedback == 'yes' else 'danger' }}">
+                                        Feedback: {{ query.feedback|title }}
+                                    </span>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if not queries %}
+                    <div class="text-center text-muted py-5">
+                        <i class="fas fa-comment-dots fa-3x mb-3"></i>
+                        <h5>Start a conversation</h5>
+                        <p>Send your first message to Dr. {{ doctor.name }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Message Input -->
+                <div class="card-footer">
+                    <form id="messageForm" onsubmit="sendMessage(event)">
+                        <div class="input-group">
+                            <textarea class="form-control" id="messageInput" rows="2" 
+                                      placeholder="Type your message..." required></textarea>
+                            <button class="btn btn-primary" type="submit">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <div class="mt-2">
+                            <input type="file" class="form-control-file" id="prescriptionFile" 
+                                   accept=".txt,.pdf,.jpg,.png" style="display: none;">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" 
+                                    onclick="document.getElementById('prescriptionFile').click()">
+                                <i class="fas fa-paperclip me-1"></i>Upload Prescription
+                            </button>
+                            <span id="fileInfo" class="ms-2 text-muted"></span>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6><i class="fas fa-bolt me-2"></i>Quick Questions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-primary btn-sm" 
+                                onclick="quickMessage('When should I take my morning medicine?')">
+                            Medicine Timing
+                        </button>
+                        <button class="btn btn-outline-primary btn-sm" 
+                                onclick="quickMessage('Can you explain the dosage on my prescription?')">
+                            Dosage Question
+                        </button>
+                        <button class="btn btn-outline-primary btn-sm" 
+                                onclick="quickMessage('I am experiencing some side effects from the medication.')">
+                            Side Effects
+                        </button>
+                        <button class="btn btn-outline-primary btn-sm" 
+                                onclick="quickMessage('How long should I continue this treatment?')">
+                            Treatment Duration
+                        </button>
+                        <button class="btn btn-outline-danger btn-sm" 
+                                onclick="quickMessage('I am having severe symptoms and need immediate help.')">
+                            Urgent Symptoms
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Instructions -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6><i class="fas fa-info-circle me-2"></i>How it Works</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled small">
+                        <li class="mb-2">
+                            <i class="fas fa-robot text-success me-2"></i>
+                            AI handles routine queries instantly
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                            Complex cases get escalated to doctor
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-thumbs-up text-info me-2"></i>
+                            Please provide feedback on AI responses
+                        </li>
+                        <li class="mb-0">
+                            <i class="fas fa-clock text-muted me-2"></i>
+                            Doctor reviews escalated cases
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const patientId = '{{ patient.id }}';
+const doctorId = '{{ doctor.id }}';
+
+// Handle file selection
+document.getElementById('prescriptionFile').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    const fileInfo = document.getElementById('fileInfo');
+    
+    if (file) {
+        fileInfo.textContent = `Selected: ${file.name}`;
+        fileInfo.className = 'ms-2 text-success';
+    } else {
+        fileInfo.textContent = '';
+    }
+});
+
+function quickMessage(message) {
+    document.getElementById('messageInput').value = message;
+    document.getElementById('messageInput').focus();
+}
+
+function sendMessage(event) {
+    event.preventDefault();
+    
+    const messageInput = document.getElementById('messageInput');
+    const prescriptionFile = document.getElementById('prescriptionFile');
+    const message = messageInput.value.trim();
+    
+    if (!message) {
+        alert('Please enter a message');
+        return;
+    }
+    
+    // Show typing indicator
+    addTypingIndicator();
+    
+    // Prepare data
+    const data = {
+        patient_id: patientId,
+        doctor_id: doctorId,
+        text: message
+    };
+    
+    // Handle file if selected
+    if (prescriptionFile.files[0]) {
+        const file = prescriptionFile.files[0];
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            data.prescription_content = `[Uploaded file: ${file.name}]\n${e.target.result}`;
+            sendMessageToAPI(data);
+        };
+        
+        reader.readAsText(file);
+    } else {
+        sendMessageToAPI(data);
+    }
+    
+    // Clear form
+    messageInput.value = '';
+    prescriptionFile.value = '';
+    document.getElementById('fileInfo').textContent = '';
+}
+
+function sendMessageToAPI(data) {
+    fetch('/api/patient/send-message', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        removeTypingIndicator();
+        
+        if (result.error) {
+            alert('Error: ' + result.error);
+            return;
+        }
+        
+        // Add patient message to chat
+        addMessageToChat(data.text, 'patient', new Date());
+        
+        // Add response after a short delay
+        setTimeout(() => {
+            const responseType = result.status === 'ai_resolved' ? 'ai' : 'pending';
+            addMessageToChat(result.response, responseType, new Date(), result.query_id);
+        }, 1000);
+    })
+    .catch(error => {
+        removeTypingIndicator();
+        alert('Network error: ' + error);
+    });
+}
+
+function addMessageToChat(text, type, timestamp, queryId = null) {
+    const chatMessages = document.getElementById('chatMessages');
+    const time = timestamp.toLocaleTimeString('en-US', { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+    });
+    
+    let messageHTML = '';
+    
+    if (type === 'patient') {
+        messageHTML = `
+            <div class="d-flex justify-content-end mb-3">
+                <div class="bg-primary text-white rounded p-3" style="max-width: 70%;">
+                    <p class="mb-1">${text}</p>
+                    <small class="opacity-75">${time}</small>
+                </div>
+            </div>
+        `;
+    } else {
+        const icon = type === 'ai' ? 
+            '<i class="fas fa-robot text-success me-2"></i><small class="text-muted">AI Assistant</small>' :
+            '<i class="fas fa-clock text-warning me-2"></i><small class="text-muted">Pending Doctor Review</small>';
+        
+        const feedbackButtons = type === 'ai' && queryId ? `
+            <div class="mt-2">
+                <small class="text-muted d-block mb-1">Was this helpful?</small>
+                <button class="btn btn-sm btn-success me-2" onclick="submitFeedback('${queryId}', 'yes')">
+                    <i class="fas fa-thumbs-up"></i> Yes
+                </button>
+                <button class="btn btn-sm btn-danger" onclick="submitFeedback('${queryId}', 'no')">
+                    <i class="fas fa-thumbs-down"></i> No
+                </button>
+            </div>
+        ` : '';
+        
+        messageHTML = `
+            <div class="d-flex justify-content-start mb-3">
+                <div class="bg-light text-dark rounded p-3" style="max-width: 70%;">
+                    <div class="d-flex align-items-center mb-2">${icon}</div>
+                    <p class="mb-1">${text}</p>
+                    <small class="opacity-75">${time}</small>
+                    ${feedbackButtons}
+                </div>
+            </div>
+        `;
+    }
+    
+    chatMessages.insertAdjacentHTML('beforeend', messageHTML);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function addTypingIndicator() {
+    const chatMessages = document.getElementById('chatMessages');
+    const typingHTML = `
+        <div id="typing-indicator" class="d-flex justify-content-start mb-3">
+            <div class="bg-light text-dark rounded p-3">
+                <div class="d-flex align-items-center mb-2">
+                    <i class="fas fa-robot text-success me-2"></i>
+                    <small class="text-muted">AI Assistant</small>
+                </div>
+                <div class="typing-dots">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+        </div>
+    `;
+    chatMessages.insertAdjacentHTML('beforeend', typingHTML);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function removeTypingIndicator() {
+    const indicator = document.getElementById('typing-indicator');
+    if (indicator) {
+        indicator.remove();
+    }
+}
+
+function submitFeedback(queryId, feedback) {
+    fetch('/api/feedback', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            query_id: queryId,
+            patient_id: patientId,
+            feedback: feedback
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Replace feedback buttons with badge
+            const feedbackContainer = event.target.closest('.mt-2');
+            feedbackContainer.innerHTML = `
+                <span class="badge bg-${feedback === 'yes' ? 'success' : 'danger'}">
+                    Feedback: ${feedback.charAt(0).toUpperCase() + feedback.slice(1)}
+                </span>
+            `;
+        } else {
+            alert('Error submitting feedback: ' + data.error);
+        }
+    })
+    .catch(error => {
+        alert('Network error: ' + error);
+    });
+}
+
+// Auto-scroll to bottom on load
+document.addEventListener('DOMContentLoaded', function() {
+    const chatMessages = document.getElementById('chatMessages');
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+});
+</script>
+{% endblock %}

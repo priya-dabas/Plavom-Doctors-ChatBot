@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}WhatsApp Business Setup - WhatsApp AI Assistant for Doctors{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Success Header -->
+            <div class="text-center mb-4">
+                <div class="alert alert-success">
+                    <h2><i class="fas fa-check-circle me-3"></i>Registration Successful!</h2>
+                    <p class="mb-0">Welcome, Dr. {{ doctor.name }}! Your account setup is complete.</p>
+                </div>
+                {% if business_profile.is_prototype %}
+                <div class="alert alert-info mt-2">
+                    <h6><i class="fas fa-info-circle me-2"></i>Prototype Mode</h6>
+                    <p class="mb-0 small">This is a demonstration system. Real WhatsApp Business API integration would be implemented in production.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- WhatsApp Business Account Details -->
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h4><i class="fab fa-whatsapp me-2"></i>Your WhatsApp Business Setup</h4>
+                    {% if business_profile.is_prototype %}
+                    <small class="opacity-75">(Prototype Simulation)</small>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-phone me-2"></i>Business Number:</h6>
+                            <p class="h5 text-success">{{ business_profile.business_number }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-user-md me-2"></i>Display Name:</h6>
+                            <p class="h6">{{ business_profile.display_name }}</p>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-clinic-medical me-2"></i>Business Name:</h6>
+                            <p class="text-muted">{{ business_profile.business_name }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-tag me-2"></i>Category:</h6>
+                            <p class="text-muted">{{ business_profile.category }}</p>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <h6><i class="fas fa-info-circle me-2"></i>Business Description:</h6>
+                        <p class="text-muted">{{ business_profile.description }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Setup Instructions -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-list-ol me-2"></i>Setup Instructions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="timeline">
+                        {% for key, instruction in signup_instructions.items() %}
+                        <div class="d-flex mb-3">
+                            <div class="flex-shrink-0">
+                                {% if key == 'note' %}
+                                <span class="badge bg-warning text-dark rounded-pill fs-6"><i class="fas fa-exclamation-triangle"></i></span>
+                                {% else %}
+                                <span class="badge bg-primary rounded-pill fs-6">{{ loop.index }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                {% if key == 'note' %}
+                                <p class="mb-1 text-warning fw-bold">{{ instruction }}</p>
+                                {% else %}
+                                <p class="mb-1">{{ instruction }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alternative Option -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5><i class="fas fa-exchange-alt me-2"></i>Already Have WhatsApp Business?</h5>
+                </div>
+                <div class="card-body">
+                    <p>If you already have a WhatsApp Business account, you can use your existing number instead:</p>
+                    
+                    <form method="POST" action="{{ url_for('complete_setup', doctor_id=doctor.id) }}">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <label for="existing_whatsapp_number" class="form-label">Existing WhatsApp Business Number</label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="existing_whatsapp_number" 
+                                       name="existing_whatsapp_number"
+                                       placeholder="Enter your existing WhatsApp Business number"
+                                       pattern="[0-9+\-\s]*">
+                                <small class="form-text text-muted">Format: +91XXXXXXXXXX or 91XXXXXXXXXX</small>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button type="submit" class="btn btn-info w-100">
+                                    <i class="fas fa-save me-2"></i>Use This Number
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="text-center">
+                <div class="alert alert-warning mb-4">
+                    <h5><i class="fas fa-exclamation-triangle me-2"></i>Important Next Step</h5>
+                    <p class="mb-2"><strong>Please download WhatsApp Business and register using your number:</strong></p>
+                    <h4 class="text-primary">{{ business_profile.business_number }}</h4>
+                    <p class="mb-0">Once you've set up WhatsApp Business with this number, click "Complete Setup" to access your dashboard.</p>
+                </div>
+                
+                <form method="POST" action="{{ url_for('complete_setup', doctor_id=doctor.id) }}" class="d-inline">
+                    <button type="submit" class="btn btn-success btn-lg me-3">
+                        <i class="fab fa-whatsapp me-2"></i>I've Set Up WhatsApp Business - Go to Dashboard
+                    </button>
+                </form>
+                <a href="{{ url_for('doctor_dashboard', doctor_id=doctor.id) }}" class="btn btn-outline-secondary btn-lg">
+                    <i class="fas fa-arrow-right me-2"></i>Skip to Dashboard
+                </a>
+            </div>
+
+            <!-- Important Notes -->
+            <div class="card mt-4">
+                <div class="card-header bg-warning text-dark">
+                    <h6><i class="fas fa-exclamation-triangle me-2"></i>Important Notes</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-info me-2"></i>
+                            Keep your WhatsApp Business number secure and don't share it publicly
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-info me-2"></i>
+                            Patients will use this number to send medical queries
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-info me-2"></i>
+                            The AI assistant will help you respond to routine queries automatically
+                        </li>
+                        <li class="mb-0">
+                            <i class="fas fa-info-circle text-info me-2"></i>
+                            Complex medical cases will be escalated to you for personal review
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline {
+    position: relative;
+}
+
+.timeline .d-flex::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 30px;
+    height: calc(100% - 30px);
+    width: 2px;
+    background: #dee2e6;
+}
+
+.timeline .d-flex:last-child::before {
+    display: none;
+}
+
+.badge.fs-6 {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <!-- Hero Section -->
+    <div class="row justify-content-center mb-5">
+        <div class="col-lg-8 text-center">
+            <h1 class="display-4 mb-4">
+                <i class="fab fa-whatsapp text-success me-3"></i>
+                WhatsApp AI Assistant for Doctors
+            </h1>
+            <p class="lead text-muted mb-4">
+                Automate patient queries with AI while escalating complex cases for professional medical review
+            </p>
+            <div class="d-flex justify-content-center gap-3 flex-wrap">
+                <a href="{{ url_for('doctor_signup') }}" class="btn btn-primary btn-lg">
+                    <i class="fas fa-user-md me-2"></i>
+                    Sign Up as Doctor
+                </a>
+                <button class="btn btn-outline-secondary btn-lg" onclick="showDoctorsList()">
+                    <i class="fas fa-comments me-2"></i>
+                    Chat as Patient
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Features Section -->
+    <div class="row mb-5">
+        <div class="col-12">
+            <h2 class="text-center mb-4">Key Features</h2>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <i class="fas fa-robot fa-3x text-primary mb-3"></i>
+                    <h5 class="card-title">AI-Powered Responses</h5>
+                    <p class="card-text">
+                        Automatically handle routine queries about medicine timings, prescriptions, and follow-ups
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
+                    <h5 class="card-title">Smart Escalation</h5>
+                    <p class="card-text">
+                        Complex cases, side effects, and urgent matters are automatically flagged for doctor review
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <i class="fas fa-clipboard-check fa-3x text-success mb-3"></i>
+                    <h5 class="card-title">Doctor Dashboard</h5>
+                    <p class="card-text">
+                        Review escalated queries with AI-generated draft responses to approve or edit
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- How It Works -->
+    <div class="row">
+        <div class="col-12">
+            <h2 class="text-center mb-4">How It Works</h2>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="d-flex align-items-start">
+                <div class="flex-shrink-0">
+                    <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                        <span class="text-white fw-bold">1</span>
+                    </div>
+                </div>
+                <div class="flex-grow-1 ms-3">
+                    <h5>Patient Sends Query</h5>
+                    <p class="text-muted">Patient asks about medicine timings, uploads prescription, or reports symptoms via WhatsApp</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="d-flex align-items-start">
+                <div class="flex-shrink-0">
+                    <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                        <span class="text-white fw-bold">2</span>
+                    </div>
+                </div>
+                <div class="flex-grow-1 ms-3">
+                    <h5>AI Analysis</h5>
+                    <p class="text-muted">AI analyzes the query to determine if it can be auto-answered or needs escalation</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="d-flex align-items-start">
+                <div class="flex-shrink-0">
+                    <div class="bg-success rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                        <span class="text-white fw-bold">3</span>
+                    </div>
+                </div>
+                <div class="flex-grow-1 ms-3">
+                    <h5>Instant Response</h5>
+                    <p class="text-muted">Routine queries get immediate AI responses with feedback collection</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="d-flex align-items-start">
+                <div class="flex-shrink-0">
+                    <div class="bg-warning rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                        <span class="text-white fw-bold">4</span>
+                    </div>
+                </div>
+                <div class="flex-grow-1 ms-3">
+                    <h5>Doctor Review</h5>
+                    <p class="text-muted">Complex cases are escalated to doctor with AI-generated draft responses</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Demo Doctors List (Hidden by default) -->
+    <div id="doctorsList" class="row mt-5" style="display: none;">
+        <div class="col-12">
+            <h3 class="text-center mb-4">Select a Doctor to Chat With</h3>
+            <div id="doctorsContainer">
+                <!-- Will be populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function showDoctorsList() {
+    // Simulate loading doctors for demo
+    const doctorsContainer = document.getElementById('doctorsContainer');
+    const doctorsList = document.getElementById('doctorsList');
+    
+    // For now, show message to signup first
+    doctorsContainer.innerHTML = `
+        <div class="col-12 text-center">
+            <div class="alert alert-info">
+                <h5><i class="fas fa-info-circle me-2"></i>No Doctors Available</h5>
+                <p>To test the patient chat functionality, first sign up as a doctor. Then return here to start a chat session.</p>
+                <a href="{{ url_for('doctor_signup') }}" class="btn btn-primary">
+                    <i class="fas fa-user-md me-2"></i>
+                    Sign Up as Doctor First
+                </a>
+            </div>
+        </div>
+    `;
+    
+    doctorsList.style.display = 'block';
+    doctorsList.scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+{% endblock %}
